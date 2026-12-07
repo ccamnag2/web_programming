@@ -1,4 +1,3 @@
-import { bbqByeongjeom } from "@/lib/bbq";
 import type { Coupon } from "@/lib/coupons";
 import type { PlatformId } from "@/lib/platforms";
 
@@ -84,9 +83,6 @@ export function getAverageRating(restaurant: Restaurant): number | null {
 
   return Math.round(average * 10) / 10;
 }
-
-// 빈 데이터베이스를 처음 만들 때 넣는 가게. 화면은 이 배열을 읽지 않고 SQLite를 읽는다.
-export const seedRestaurants: Restaurant[] = [bbqByeongjeom];
 
 // 가게의 메뉴 하나. 인기 메뉴나 탭 어디에 있든 번호로 찾는다.
 export function getMenu(

@@ -273,7 +273,17 @@ export function getSnapshot(): Snapshot {
     SELECT location_label, address, captured_at
     FROM snapshot
     WHERE id = 1
-  `).get() as { location_label: string; address: string; captured_at: string };
+  `).get() as
+    | { location_label: string; address: string; captured_at: string }
+    | undefined;
+
+  if (!row) {
+    return {
+      locationLabel: "등록된 기준 위치가 없습니다",
+      address: "",
+      capturedAt: "",
+    };
+  }
 
   return {
     locationLabel: row.location_label,

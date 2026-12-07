@@ -1,11 +1,9 @@
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { seedDatabase } from "@/lib/seed";
+import { platforms } from "@/lib/platforms";
 
-// 표 정의를 바꿀 때만 번호를 올린다. 번호가 다르면 파일을 지우고 코드의 스냅샷으로 다시 채운다.
-// 7: 쿠팡이츠 배달비 4,000원을 비교용으로 넣는다. 최소 주문은 비운다.
-// 가게, 리뷰, 쿠폰처럼 내용만 바뀔 때는 번호를 올리지 않고 replaceSnapshot으로 행만 바꾼다.
+// 표가 없을 때만 빈 표를 만든다. 가게, 리뷰, 쿠폰, 구독은 코드에 없고 파일 안의 행만 읽는다.
 const SCHEMA_VERSION = 7;
 
 const globalForDb = globalThis as unknown as { deliveryDb?: DatabaseSync };
@@ -14,8 +12,7 @@ function databasePath(): string {
   return path.join(process.cwd(), "data", "delivery.sqlite");
 }
 
-function createDatabase(file: string): DatabaseSync {
-  const database = new DatabaseSync(file);
+function createDatabase(database: DatabaseSync): DatabaseSync {
   database.exec("PRAGMA foreign_keys = ON");
   database.exec(`
     CREATE TABLE snapshot (
@@ -133,7 +130,15 @@ function createDatabase(file: string): DatabaseSync {
       PRIMARY KEY (review_id, menu_id)
     );
   `);
-  seedDatabase(database);
+
+  const insertPlatform = database.prepare(
+    "INSERT INTO platforms (id, name) VALUES (?, ?)",
+  );
+
+  for (const platform of platforms) {
+    insertPlatform.run(platform.id, platform.name);
+  }
+
   database.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return database;
 }
@@ -142,35 +147,26 @@ function openDatabase(): DatabaseSync {
   const file = databasePath();
   mkdirSync(path.dirname(file), { recursive: true });
 
-  let database = new DatabaseSync(file);
-  const version = database.prepare("PRAGMA user_version").get() as { user_version: number } | undefined;
+  const database = new DatabaseSync(file);
+  database.exec("PRAGMA foreign_keys = ON");
 
-  if (version?.user_version !== SCHEMA_VERSION) {
-    database.close();
-    rmSync(file, { force: true });
-    database = createDatabase(file);
-  } else {
-    database.exec("PRAGMA foreign_keys = ON");
+  const storesTable = database.prepare(
+    "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'stores'",
+  ).get();
+
+  if (!storesTable) {
+    return createDatabase(database);
   }
 
   return database;
 }
 
 // 서버에서만 연다. 개발 서버가 모듈을 다시 불러도 연결은 하나다.
+// 이미 연 파일은 지우지 않는다. 가게 내용은 이 파일에만 있다.
 export function getDb(): DatabaseSync {
-  const current = globalForDb.deliveryDb;
-
-  if (current) {
-    const row = current.prepare("PRAGMA user_version").get() as { user_version: number } | undefined;
-
-    if (row?.user_version === SCHEMA_VERSION) {
-      return current;
-    }
-
-    current.close();
-    globalForDb.deliveryDb = undefined;
+  if (!globalForDb.deliveryDb) {
+    globalForDb.deliveryDb = openDatabase();
   }
 
-  globalForDb.deliveryDb = openDatabase();
   return globalForDb.deliveryDb;
 }

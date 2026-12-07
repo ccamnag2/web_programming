@@ -1,7 +1,4 @@
-import { bbqReviews } from "@/lib/bbq-reviews";
 import type { PlatformId } from "@/lib/platforms";
-
-// 빈 데이터베이스를 처음 만들 때 넣는 리뷰. 화면은 이 배열을 읽지 않고 SQLite를 읽는다.
 
 export type OrderedMenu = {
   menuId: number;
@@ -37,8 +34,6 @@ export function parseReviewSort(value: string | undefined): ReviewSort {
   return reviewSortOptions.find((option) => option.value === value)?.value
     ?? DEFAULT_REVIEW_SORT;
 }
-
-export const seedReviews: Review[] = bbqReviews;
 
 // 최신순이 모든 정렬의 바탕이다. 별점이 같으면 더 최근 리뷰가 앞에 온다.
 function compareLatest(a: Review, b: Review): number {
