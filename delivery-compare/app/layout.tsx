@@ -11,7 +11,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko">
       <body>
-        <div className="mx-auto min-h-screen w-full max-w-md px-4 py-6">
+        <div className="mx-auto min-h-screen w-full max-w-md bg-white px-4 py-5 shadow-[0_0_24px_rgba(0,0,0,0.05)]">
           <CartProvider>{children}</CartProvider>
         </div>
       </body>

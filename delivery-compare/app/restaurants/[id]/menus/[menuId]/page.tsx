@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import MenuOrder from "@/components/MenuOrder";
 import Photo from "@/components/Photo";
-import { getMenu, getRestaurant } from "@/lib/restaurants";
-import { getReviews } from "@/lib/reviews";
+import { getMenu } from "@/lib/restaurants";
+import { getRestaurant, getReviews } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export default async function MenuPage({ params }: MenuPageProps) {
       </nav>
 
       <header className="space-y-2">
-        <div className="aspect-video overflow-hidden rounded-lg">
+        <div className="aspect-video overflow-hidden rounded-2xl border border-[#b5b5b5]">
           <Photo url={menu.photoUrl} alt={`${menu.name} 사진`} />
         </div>
         <h1 className="text-2xl font-bold">{menu.name}</h1>
@@ -45,7 +45,7 @@ export default async function MenuPage({ params }: MenuPageProps) {
         {/* 이 메뉴를 주문한 분들의 리뷰만 모은 리뷰 탭으로 간다. */}
         <Link
           href={`/restaurants/${restaurant.id}/reviews?menu=${menu.id}`}
-          className="inline-block rounded-full border border-gray-400 px-3 py-1 text-sm"
+          className="inline-block rounded-full border border-[#b5b5b5] bg-white px-3 py-1 text-sm"
         >
           리뷰 {reviewCount}개 &gt;
         </Link>

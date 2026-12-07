@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import MenuTabs from "@/components/MenuTabs";
+import OrderBar from "@/components/OrderBar";
 import RestaurantPhoto from "@/components/RestaurantPhoto";
-import { getAverageRating, getRestaurant } from "@/lib/restaurants";
+import { getAverageRating } from "@/lib/restaurants";
+import { getRestaurant } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -29,18 +31,18 @@ export default async function RestaurantPage({ params }: RestaurantPageProps) {
 
       <header className="space-y-1">
         <div className="pb-2">
-          <div className="aspect-video overflow-hidden rounded-lg">
+          <div className="aspect-video overflow-hidden rounded-2xl border border-[#b5b5b5]">
             <RestaurantPhoto restaurant={restaurant} />
           </div>
         </div>
         <h1 className="text-2xl font-bold">{restaurant.name}</h1>
         <div className="flex items-center gap-3">
-          <p className="font-bold">
+          <p className={rating === null ? "font-bold text-gray-500" : "font-bold text-[#ff7a00]"}>
             {rating === null ? "평점 없음" : `★ ${rating.toFixed(1)}`}
           </p>
           <Link
             href={`/restaurants/${restaurant.id}/reviews`}
-            className="rounded-full border border-gray-400 px-3 py-1 text-sm"
+            className="rounded-full border border-[#b5b5b5] bg-white px-3 py-1 text-sm"
           >
             종합 리뷰 &gt;
           </Link>
@@ -60,7 +62,7 @@ export default async function RestaurantPage({ params }: RestaurantPageProps) {
               <li key={menu.id} className="w-36 shrink-0">
                 <Link
                   href={`/restaurants/${restaurant.id}/menus/${menu.id}`}
-                  className="block h-full rounded-lg border border-gray-300 p-3"
+                  className="block h-full rounded-2xl border border-[#b5b5b5] bg-white p-3 text-sm font-medium"
                 >
                   {menu.name}
                 </Link>
@@ -91,14 +93,17 @@ export default async function RestaurantPage({ params }: RestaurantPageProps) {
               {tab.menus.length === 0 ? (
                 <p className="text-gray-500">없음</p>
               ) : (
-                <ul className="space-y-2">
+                <ul>
                   {tab.menus.map((menu) => (
-                    <li key={menu.id}>
+                    <li key={menu.id} className="border-b border-[#b5b5b5]">
                       <Link
                         href={`/restaurants/${restaurant.id}/menus/${menu.id}`}
-                        className="block rounded-lg border border-gray-300 p-3"
+                        className="flex items-center justify-between py-3.5"
                       >
-                        {menu.name}
+                        <span>{menu.name}</span>
+                        <span aria-hidden="true" className="text-gray-300">
+                          ›
+                        </span>
                       </Link>
                     </li>
                   ))}
@@ -108,6 +113,14 @@ export default async function RestaurantPage({ params }: RestaurantPageProps) {
           ))}
         </>
       )}
+
+      <OrderBar
+        restaurantId={restaurant.id}
+        menuPrices={[
+          ...restaurant.popularMenus,
+          ...restaurant.tabs.flatMap((tab) => tab.menus),
+        ].map((menu) => ({ id: menu.id, price: menu.price }))}
+      />
     </main>
   );
 }

@@ -23,22 +23,29 @@ function canGoBackInSite(): boolean {
 // 직전에 보던 화면으로 돌아간다.
 // 돌아갈 화면이 없으면 fallbackHref로 "바꿔치기"한다. push로 새 기록을 쌓으면
 // 거기서 다시 이전 화면으로 갔을 때 방금 떠난 화면으로 되돌아오는 고리가 생긴다.
+export function goBack(
+  router: { back: () => void; replace: (href: string) => void },
+  fallbackHref: string,
+) {
+  if (canGoBackInSite()) {
+    router.back();
+  } else {
+    router.replace(fallbackHref);
+  }
+}
+
 export default function BackButton({ fallbackHref = "/" }: BackButtonProps) {
   const router = useRouter();
 
   const handleClick = () => {
-    if (canGoBackInSite()) {
-      router.back();
-    } else {
-      router.replace(fallbackHref);
-    }
+    goBack(router, fallbackHref);
   };
 
   return (
     <button
       type="button"
       onClick={handleClick}
-      className="cursor-pointer text-sm text-gray-600 underline"
+      className="cursor-pointer text-sm text-gray-500"
     >
       ← 이전 화면으로
     </button>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatDiscount, getBestCoupon } from "@/lib/coupons";
 import { formatDistance } from "@/lib/format";
-import { platforms } from "@/lib/platforms";
+import { platformTone, platforms } from "@/lib/platforms";
 import RestaurantPhoto from "@/components/RestaurantPhoto";
 import { getAverageRating, type Restaurant } from "@/lib/restaurants";
 
@@ -17,7 +17,7 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
   return (
     <Link
       href={`/restaurants/${restaurant.id}`}
-      className="grid h-[19.2rem] grid-rows-[5fr_3fr] overflow-hidden rounded-lg border border-gray-300"
+      className="grid h-[19.2rem] grid-rows-[5fr_3fr] overflow-hidden rounded-2xl border border-[#b5b5b5] bg-white"
     >
       <div className="min-h-0">
         <RestaurantPhoto restaurant={restaurant} />
@@ -25,8 +25,13 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
 
       <div className="min-h-0 space-y-1 overflow-hidden p-2">
         <p className="truncate font-bold">{restaurant.name}</p>
-        <p className="text-sm text-gray-600">
-          {rating === null ? "평점 없음" : `★ ${rating.toFixed(1)}`} ·{" "}
+        <p className="text-sm text-gray-500">
+          {rating === null ? (
+            "평점 없음"
+          ) : (
+            <span className="font-bold text-[#ff7a00]">★ {rating.toFixed(1)}</span>
+          )}
+          {" · "}
           {formatDistance(restaurant.distanceMeters)}
         </p>
         <ul className="grid grid-cols-3 gap-2 text-xs">
@@ -35,11 +40,13 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
 
             return (
               <li key={platform.id} className="min-w-0">
-                <p className="truncate text-gray-600">{platform.name}</p>
+                <p className={`truncate text-[11px] font-bold ${platformTone[platform.id].text}`}>
+                  {platform.name}
+                </p>
                 {coupon ? (
                   <p className="text-sm font-bold">{formatDiscount(coupon)}</p>
                 ) : (
-                  <p className="text-sm text-gray-500">쿠폰 없음</p>
+                  <p className="text-sm text-gray-400">쿠폰 없음</p>
                 )}
               </li>
             );

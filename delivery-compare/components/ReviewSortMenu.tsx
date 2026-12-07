@@ -52,14 +52,14 @@ export default function ReviewSortMenu({
         aria-expanded={open}
         aria-label={`리뷰 정렬: ${currentLabel}`}
         onClick={() => setOpen((value) => !value)}
-        className="flex cursor-pointer items-center gap-2 rounded-full border border-gray-900 px-4 py-2"
+        className="flex cursor-pointer items-center gap-2 rounded-full border border-[#b5b5b5] bg-white px-4 py-2"
       >
         <span>{currentLabel}</span>
         <span aria-hidden="true">{open ? "▲" : "▼"}</span>
       </button>
 
       {open && (
-        <ul className="absolute left-0 top-full z-10 mt-1 min-w-full overflow-hidden rounded-lg border border-gray-300 bg-white shadow">
+        <ul className="absolute left-0 top-full z-10 mt-1 min-w-full overflow-hidden rounded-2xl border border-[#b5b5b5] bg-white shadow-lg">
           {options.map((option) => {
             const active = option.value === currentSort;
             return (
@@ -72,7 +72,7 @@ export default function ReviewSortMenu({
                   aria-current={active ? "true" : undefined}
                   onClick={() => setOpen(false)}
                   className={`block whitespace-nowrap px-4 py-2 ${
-                    active ? "bg-gray-900 text-white" : "hover:bg-gray-100"
+                    active ? "bg-[#222] text-white" : "hover:bg-[#f6f6f6]"
                   }`}
                 >
                   {option.label}

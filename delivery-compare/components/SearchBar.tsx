@@ -14,11 +14,11 @@ export default function SearchBar({ query = "" }: SearchBarProps) {
         type="search"
         defaultValue={query}
         placeholder="음식점이나 메뉴를 검색하세요"
-        className="min-w-0 flex-1 rounded-full border border-gray-400 px-4 py-3"
+        className="min-w-0 flex-1 rounded-full border border-[#b5b5b5] bg-white px-4 py-3 outline-none"
       />
       <button
         type="submit"
-        className="cursor-pointer rounded-full border border-gray-900 bg-gray-900 px-5 py-3 text-white"
+        className="cursor-pointer rounded-full bg-[#222] px-5 py-3 font-bold text-white"
       >
         검색
       </button>

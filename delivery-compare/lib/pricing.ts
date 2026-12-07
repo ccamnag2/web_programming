@@ -2,13 +2,19 @@ import { foodTotal, type CartLine } from "@/lib/cart";
 import type { Coupon } from "@/lib/coupons";
 import { platforms, type PlatformId } from "@/lib/platforms";
 import type { Restaurant } from "@/lib/restaurants";
-import { getSubscription, type Subscription } from "@/lib/subscriptions";
+import type { Subscription } from "@/lib/subscriptions";
 
-export type QuoteStatus = "ok" | "notSold" | "belowMin";
+export type QuoteStatus = "ok" | "notSold" | "belowMin" | "noFee";
+
+export type AppliedCoupon = {
+  title: string;
+  discount: number;
+  minOrder: number | null;
+};
 
 export type SkippedCoupon = {
   title: string;
-  minOrder: number;
+  reason: string;
 };
 
 export type PlatformQuote = {
@@ -20,9 +26,8 @@ export type PlatformQuote = {
   subscriptionName: string | null;
   subscriptionApplied: boolean;
   subscriptionDiscount: number;
-  couponTitle: string | null;
+  appliedCoupons: AppliedCoupon[];
   couponDiscount: number;
-  couponMinOrder: number | null;
   skippedCoupons: SkippedCoupon[];
   finalPrice: number | null;
   lowest: boolean;
@@ -35,16 +40,20 @@ export type SubscriptionTip = {
 
 type QuoteInput = {
   restaurant: Pick<Restaurant, "coupons" | "delivery">;
-  lines: Pick<CartLine, "quantity" | "options" | "prices">[];
+  lines: Pick<CartLine, "quantity" | "options" | "price">[];
   enabled: readonly PlatformId[];
+  subscriptions: readonly Subscription[];
 };
+
+function subscriptionFor(input: QuoteInput, platformId: PlatformId): Subscription | undefined {
+  return input.subscriptions.find((subscription) => subscription.platformId === platformId);
+}
 
 const emptyQuote = {
   subscriptionApplied: false,
   subscriptionDiscount: 0,
-  couponTitle: null,
+  appliedCoupons: [] as AppliedCoupon[],
   couponDiscount: 0,
-  couponMinOrder: null,
   skippedCoupons: [] as SkippedCoupon[],
   finalPrice: null,
   lowest: false,
@@ -98,62 +107,125 @@ function couponDiscount(coupon: Coupon, base: number): number {
   return Math.floor((base * coupon.discountValue) / 100);
 }
 
-// 한 앱에서 최종 금액이 가장 낮은 쿠폰 하나. 쿠폰은 서로 겹쳐 쓰지 않는다.
-function pickCoupon(
+function blockReason(
+  coupon: Coupon,
+  menuPrice: number,
+  subscriptionEnabled: boolean,
+): string | null {
+  const minOrder = coupon.minOrder ?? 0;
+
+  if (menuPrice < minOrder) {
+    return `메뉴 ${minOrder.toLocaleString("ko-KR")}원 이상`;
+  }
+
+  if (coupon.requiresSubscription && !subscriptionEnabled) {
+    return "구독을 켜야 쓸 수 있습니다";
+  }
+
+  if (subscriptionEnabled && coupon.stackableWithSubscription === false) {
+    return "구독과 함께 쓸 수 없습니다";
+  }
+
+  return null;
+}
+
+// 조건에 맞는 쿠폰 중 일반 쿠폰은 가장 많이 깎이는 하나, 중복 쿠폰은 그 위에 더한다.
+function pickCoupons(
   coupons: Coupon[],
   platformId: PlatformId,
   menuPrice: number,
   deliveryFee: number,
-  subscriptionApplied: boolean,
+  subscriptionEnabled: boolean,
 ): {
-  coupon: Coupon | null;
+  applied: AppliedCoupon[];
   discount: number;
   finalPrice: number;
   skipped: SkippedCoupon[];
 } {
-  let best = {
-    coupon: null as Coupon | null,
-    discount: 0,
-    finalPrice: menuPrice + deliveryFee,
-  };
   const skipped: SkippedCoupon[] = [];
+  const exclusive: Coupon[] = [];
+  const stacking: Coupon[] = [];
 
   for (const coupon of coupons) {
     if (coupon.platformId !== platformId) {
       continue;
     }
 
-    const minOrder = coupon.minOrder ?? 0;
+    const reason = blockReason(coupon, menuPrice, subscriptionEnabled);
 
-    if (menuPrice < minOrder) {
-      skipped.push({ title: coupon.title, minOrder });
+    if (reason) {
+      skipped.push({ title: coupon.title, reason });
       continue;
     }
 
-    if (subscriptionApplied && coupon.stackableWithSubscription === false) {
-      continue;
-    }
-
-    const discount = Math.min(
-      couponDiscount(coupon, couponBase(coupon, menuPrice, deliveryFee)),
-      menuPrice + deliveryFee,
-    );
-    const finalPrice = menuPrice + deliveryFee - discount;
-
-    if (finalPrice < best.finalPrice) {
-      best = { coupon, discount, finalPrice };
+    if (coupon.stacksWithCoupons) {
+      stacking.push(coupon);
+    } else {
+      exclusive.push(coupon);
     }
   }
 
-  return { ...best, skipped };
+  const payable = menuPrice + deliveryFee;
+  const discountOf = (coupon: Coupon, room: number) =>
+    Math.min(couponDiscount(coupon, couponBase(coupon, menuPrice, deliveryFee)), room);
+
+  let chosen: Coupon | null = null;
+  let chosenDiscount = 0;
+
+  for (const coupon of exclusive) {
+    const discount = discountOf(coupon, payable);
+
+    if (chosen === null || discount > chosenDiscount) {
+      chosen = coupon;
+      chosenDiscount = discount;
+    }
+  }
+
+  const applied: AppliedCoupon[] = [];
+  let remaining = payable;
+
+  if (chosen && chosenDiscount > 0) {
+    applied.push({
+      title: chosen.title,
+      discount: chosenDiscount,
+      minOrder: chosen.minOrder ?? null,
+    });
+    remaining -= chosenDiscount;
+  }
+
+  const stackingBySize = [...stacking].sort(
+    (a, b) => discountOf(b, payable) - discountOf(a, payable),
+  );
+
+  for (const coupon of stackingBySize) {
+    const discount = discountOf(coupon, remaining);
+
+    if (discount <= 0) {
+      continue;
+    }
+
+    applied.push({
+      title: coupon.title,
+      discount,
+      minOrder: coupon.minOrder ?? null,
+    });
+    remaining -= discount;
+  }
+
+  return {
+    applied,
+    discount: payable - remaining,
+    finalPrice: remaining,
+    skipped,
+  };
 }
 
 function quotePlatform(
   platformId: PlatformId,
   input: QuoteInput,
 ): PlatformQuote {
-  const menuPrice = foodTotal(input.lines, platformId);
-  const subscription = getSubscription(platformId);
+  const menuPrice = foodTotal(input.lines);
+  const subscription = subscriptionFor(input, platformId);
   const delivery = input.restaurant.delivery[platformId];
 
   if (menuPrice === null) {
@@ -168,10 +240,38 @@ function quotePlatform(
     };
   }
 
-  const deliveryFee = delivery?.fee ?? 0;
-  const minOrder = delivery?.minOrder ?? 0;
+  const subscriptionEnabled = input.enabled.includes(platformId);
 
-  if (menuPrice < minOrder) {
+  if (!delivery) {
+    const picked = pickCoupons(
+      input.restaurant.coupons,
+      platformId,
+      menuPrice,
+      0,
+      subscriptionEnabled,
+    );
+
+    return {
+      platformId,
+      status: "noFee",
+      menuPrice,
+      minOrder: null,
+      deliveryFee: null,
+      subscriptionName: subscription?.name ?? null,
+      subscriptionApplied: false,
+      subscriptionDiscount: 0,
+      appliedCoupons: picked.applied,
+      couponDiscount: picked.discount,
+      skippedCoupons: picked.skipped,
+      finalPrice: null,
+      lowest: false,
+    };
+  }
+
+  const deliveryFee = delivery.fee;
+  const minOrder = delivery.minOrder ?? null;
+
+  if (minOrder !== null && menuPrice < minOrder) {
     return {
       platformId,
       status: "belowMin",
@@ -189,12 +289,12 @@ function quotePlatform(
     menuPrice,
     deliveryFee,
   );
-  const picked = pickCoupon(
+  const picked = pickCoupons(
     input.restaurant.coupons,
     platformId,
     menuPrice,
     subscriptionResult.fee,
-    subscriptionResult.applied,
+    subscriptionEnabled,
   );
 
   return {
@@ -206,9 +306,8 @@ function quotePlatform(
     subscriptionName: subscription?.name ?? null,
     subscriptionApplied: subscriptionResult.applied,
     subscriptionDiscount: subscriptionResult.discount,
-    couponTitle: picked.coupon?.title ?? null,
+    appliedCoupons: picked.applied,
     couponDiscount: picked.discount,
-    couponMinOrder: picked.coupon?.minOrder ?? null,
     skippedCoupons: picked.skipped,
     finalPrice: picked.finalPrice,
     lowest: false,
@@ -247,7 +346,7 @@ export function getSubscriptionTip(input: QuoteInput): SubscriptionTip | null {
       continue;
     }
 
-    const subscription = getSubscription(platform.id);
+    const subscription = subscriptionFor(input, platform.id);
 
     if (!subscription) {
       continue;

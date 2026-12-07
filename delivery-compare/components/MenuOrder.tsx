@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { goBack } from "@/components/BackButton";
 import { useCart } from "@/components/CartProvider";
 import { formatPrice } from "@/lib/format";
-import { platforms } from "@/lib/platforms";
 import type { Menu } from "@/lib/restaurants";
 
 const MAX_QUANTITY = 99;
@@ -42,21 +42,10 @@ export default function MenuOrder({ restaurantId, menu }: MenuOrderProps) {
     );
   }, 0);
 
-  const totals = platforms.map((platform) => {
-    const price = menu.prices[platform.id];
-    return {
-      platform,
-      total: price === undefined ? null : (price + optionsTotal) * quantity,
-    };
-  });
-  const availableTotals = totals
-    .map((row) => row.total)
-    .filter((total): total is number => total !== null);
-  const lowestTotal =
-    availableTotals.length > 0 ? Math.min(...availableTotals) : null;
+  const total = menu.price === null ? null : (menu.price + optionsTotal) * quantity;
 
   function addToCart() {
-    if (lowestTotal === null) {
+    if (total === null) {
       return;
     }
 
@@ -79,9 +68,9 @@ export default function MenuOrder({ restaurantId, menu }: MenuOrderProps) {
       name: menu.name,
       quantity,
       options,
-      prices: menu.prices,
+      price: menu.price,
     });
-    router.push(`/restaurants/${restaurantId}/compare`);
+    goBack(router, `/restaurants/${restaurantId}`);
   }
 
   function changeQuantity(next: number) {
@@ -111,7 +100,7 @@ export default function MenuOrder({ restaurantId, menu }: MenuOrderProps) {
     <>
       <section
         aria-labelledby="price-heading"
-        className="space-y-3 rounded-lg border border-gray-300 p-3"
+        className="space-y-3 rounded-2xl border border-[#b5b5b5] bg-white p-4"
       >
         <h2 id="price-heading" className="text-lg font-bold">
           가격과 수량
@@ -125,7 +114,7 @@ export default function MenuOrder({ restaurantId, menu }: MenuOrderProps) {
               aria-label="수량 줄이기"
               disabled={quantity <= 1}
               onClick={() => changeQuantity(quantity - 1)}
-              className="h-9 w-9 cursor-pointer rounded-full border border-gray-400 disabled:cursor-default disabled:opacity-40"
+              className="h-9 w-9 cursor-pointer rounded-full bg-[#eeeeee] disabled:cursor-default disabled:opacity-40"
             >
               −
             </button>
@@ -137,35 +126,24 @@ export default function MenuOrder({ restaurantId, menu }: MenuOrderProps) {
               aria-label="수량 늘리기"
               disabled={quantity >= MAX_QUANTITY}
               onClick={() => changeQuantity(quantity + 1)}
-              className="h-9 w-9 cursor-pointer rounded-full border border-gray-400 disabled:cursor-default disabled:opacity-40"
+              className="h-9 w-9 cursor-pointer rounded-full bg-[#eeeeee] disabled:cursor-default disabled:opacity-40"
             >
               +
             </button>
           </div>
         </div>
 
-        <ul className="space-y-1">
-          {totals.map(({ platform, total }) => (
-            <li key={platform.id} className="flex items-center justify-between">
-              <span>{platform.name}</span>
-              {total === null ? (
-                <span className="text-gray-500">판매 안 함</span>
-              ) : (
-                <span className={total === lowestTotal ? "font-bold" : ""}>
-                  {total === lowestTotal && (
-                    <span className="mr-2 rounded bg-gray-900 px-1.5 py-0.5 text-xs text-white">
-                      최저
-                    </span>
-                  )}
-                  {formatPrice(total)}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="flex items-center justify-between">
+          <span>메뉴 가격</span>
+          {total === null ? (
+            <span className="text-gray-500">판매 안 함</span>
+          ) : (
+            <span className="font-bold">{formatPrice(total)}</span>
+          )}
+        </div>
         <p className="text-xs text-gray-500">
-          메뉴 금액과 선택 항목의 합계입니다. 담으면 카트에 있는 메뉴로 가격을
-          비교합니다.
+          메뉴 금액과 선택 항목의 합계입니다. 담으면 가게 메뉴 목록으로 돌아가고,
+          화면 아래 주문하러가기에서 가격을 비교합니다.
         </p>
       </section>
 
@@ -181,7 +159,7 @@ export default function MenuOrder({ restaurantId, menu }: MenuOrderProps) {
             return (
               <fieldset
                 key={group.id}
-                className="space-y-2 rounded-lg border border-gray-300 p-3"
+                className="space-y-2 rounded-2xl border border-[#b5b5b5] bg-white p-4"
               >
                 <legend className="px-1 font-bold">
                   {group.name}
@@ -247,16 +225,16 @@ export default function MenuOrder({ restaurantId, menu }: MenuOrderProps) {
       )}
 
       {/* 스크롤과 상관없이 화면 맨 아래에 계속 붙어 있다. */}
-      <div className="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-gray-300 bg-white p-4">
+      <div className="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-[#f2f2f2] bg-white p-4">
         <button
           type="button"
-          disabled={lowestTotal === null}
+          disabled={total === null}
           onClick={addToCart}
-          className="w-full cursor-pointer rounded-lg bg-gray-900 py-3 font-bold text-white disabled:cursor-default disabled:bg-gray-400"
+          className="w-full cursor-pointer rounded-xl bg-[#222] py-3.5 font-bold text-white disabled:cursor-default disabled:bg-gray-300"
         >
-          {lowestTotal === null
+          {total === null
             ? "담을 수 없는 메뉴입니다"
-            : `배달 카트에 담기 · ${formatPrice(lowestTotal)}~`}
+            : `배달 카트에 담기 · ${formatPrice(total)}`}
         </button>
       </div>
     </>

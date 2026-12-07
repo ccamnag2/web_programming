@@ -3,17 +3,26 @@
 import { useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { formatPrice } from "@/lib/format";
-import { getSubscriptionTip, quoteOrder } from "@/lib/pricing";
-import { getPlatformName, platforms, type PlatformId } from "@/lib/platforms";
+import { getSubscriptionTip, quoteOrder, type PlatformQuote } from "@/lib/pricing";
+import { getPlatformName, platformTone, platforms, type PlatformId } from "@/lib/platforms";
 import type { Restaurant } from "@/lib/restaurants";
+import { applyMenuPrices, foodTotal, type CartLine } from "@/lib/cart";
 import {
   formatSubscriptionBenefit,
-  subscriptions,
+  type Subscription,
 } from "@/lib/subscriptions";
 
 type PriceCompareProps = {
   restaurant: Restaurant;
+  subscriptions: Subscription[];
 };
+
+function currentLines(restaurant: Restaurant, lines: CartLine[]): CartLine[] {
+  return applyMenuPrices(lines, [
+    ...restaurant.popularMenus,
+    ...restaurant.tabs.flatMap((tab) => tab.menus),
+  ]);
+}
 
 function hasBatchim(word: string): boolean {
   const code = word.charCodeAt(word.length - 1);
@@ -22,6 +31,35 @@ function hasBatchim(word: string): boolean {
 
 function withSubject(word: string): string {
   return `${word}${hasBatchim(word) ? "이" : "가"}`;
+}
+
+function CouponLines({ quote }: { quote: PlatformQuote }) {
+  if (quote.appliedCoupons.length === 0) {
+    return (
+      <div className="flex justify-between gap-3">
+        <dt>쿠폰</dt>
+        <dd>없음</dd>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {quote.appliedCoupons.map((coupon) => (
+        <div key={coupon.title} className="flex justify-between gap-3">
+          <dt>{coupon.title}</dt>
+          <dd className="text-right">
+            -{formatPrice(coupon.discount)}
+            {coupon.minOrder ? (
+              <span className="mt-0.5 block text-xs text-gray-500">
+                {formatPrice(coupon.minOrder)} 이상
+              </span>
+            ) : null}
+          </dd>
+        </div>
+      ))}
+    </>
+  );
 }
 
 function lowestSentence(names: string[]): string {
@@ -38,10 +76,13 @@ function lowestSentence(names: string[]): string {
     : `지금은 ${rest}, ${withSubject(last)} 가장 쌉니다.`;
 }
 
-export default function PriceCompare({ restaurant }: PriceCompareProps) {
+export default function PriceCompare({ restaurant, subscriptions }: PriceCompareProps) {
   const { lines, ready, removeLine } = useCart();
   const [enabled, setEnabled] = useState<PlatformId[]>([]);
-  const cart = lines.filter((line) => line.restaurantId === restaurant.id);
+  const cart = currentLines(
+    restaurant,
+    lines.filter((line) => line.restaurantId === restaurant.id),
+  );
 
   function toggleSubscription(platformId: PlatformId) {
     setEnabled((current) =>
@@ -59,8 +100,8 @@ export default function PriceCompare({ restaurant }: PriceCompareProps) {
     return <p className="text-gray-500">배달 카트에 담긴 메뉴가 없습니다.</p>;
   }
 
-  const quotes = quoteOrder({ restaurant, lines: cart, enabled });
-  const tip = getSubscriptionTip({ restaurant, lines: cart, enabled });
+  const quotes = quoteOrder({ restaurant, lines: cart, enabled, subscriptions });
+  const tip = getSubscriptionTip({ restaurant, lines: cart, enabled, subscriptions });
   const lowest = quotes.filter((quote) => quote.lowest);
 
   return (
@@ -70,39 +111,45 @@ export default function PriceCompare({ restaurant }: PriceCompareProps) {
           담긴 메뉴
         </h2>
         <ul className="space-y-2">
-          {cart.map((line) => (
-            <li
-              key={line.key}
-              className="space-y-1 rounded-lg border border-gray-300 p-3"
-            >
-              <p className="flex items-start justify-between gap-3">
-                <span className="font-bold">
-                  {line.name} × {line.quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => removeLine(line.key)}
-                  className="cursor-pointer text-sm text-gray-600 underline"
-                >
-                  빼기
-                </button>
-              </p>
-              {line.options.length > 0 && (
-                <ul className="text-sm text-gray-600">
-                  {line.options.map((option) => (
-                    <li key={`${option.groupId}-${option.optionId}`}>
-                      {option.name}
-                      {option.price > 0 ? ` +${formatPrice(option.price)}` : ""}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
+          {cart.map((line) => {
+            const lineTotal = foodTotal([line]);
+
+            return (
+              <li
+                key={line.key}
+                className="space-y-1 rounded-2xl border border-[#b5b5b5] bg-white p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <p>
+                    <span className="font-bold">
+                      {line.name} × {line.quantity}
+                    </span>
+                    <span className="mt-0.5 block font-bold">
+                      {lineTotal === null ? "가격 확인 전" : formatPrice(lineTotal)}
+                    </span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => removeLine(line.key)}
+                    className="cursor-pointer text-sm text-gray-600 underline"
+                  >
+                    빼기
+                  </button>
+                </div>
+                {line.options.length > 0 && (
+                  <ul className="text-sm text-gray-600">
+                    {line.options.map((option) => (
+                      <li key={`${option.groupId}-${option.optionId}`}>{option.name}</li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
-      <fieldset className="space-y-3 rounded-lg border border-gray-300 p-3">
+      <fieldset className="space-y-3 rounded-2xl border border-[#b5b5b5] bg-white p-4">
         <legend className="px-1 font-bold">구독</legend>
         {subscriptions.map((subscription) => (
           <label
@@ -125,7 +172,7 @@ export default function PriceCompare({ restaurant }: PriceCompareProps) {
           </label>
         ))}
         <p className="text-sm text-gray-600">
-          월 요금은 이번 주문 금액에 넣지 않습니다. 켠 앱의 배달비만 다시 계산합니다.
+          월 요금은 이번 주문 금액에 넣지 않습니다. 켠 앱의 배달비와 구독 쿠폰을 다시 계산합니다.
         </p>
       </fieldset>
 
@@ -140,7 +187,7 @@ export default function PriceCompare({ restaurant }: PriceCompareProps) {
         </p>
 
         {tip && (
-          <p className="rounded-lg border border-gray-900 p-3" role="status">
+          <p className="rounded-2xl border border-[#b5b5b5] bg-[#f2fbfa] p-4" role="status">
             <span className="font-bold">
               {tip.names.join(" 또는 ")} 구독을 하면 가장 싸게 드실 수 있습니다.
             </span>
@@ -153,16 +200,17 @@ export default function PriceCompare({ restaurant }: PriceCompareProps) {
         <ul className="space-y-3">
           {quotes.map((quote) => {
             const platformName = getPlatformName(quote.platformId);
+            const tone = platformTone[quote.platformId];
 
             return (
               <li
                 key={quote.platformId}
-                className="space-y-1 rounded-lg border border-gray-300 p-3"
+                className={`space-y-2 rounded-2xl border border-[#b5b5b5] border-l-4 bg-white p-4 ${tone.bar}`}
               >
                 <p className="flex items-center justify-between font-bold">
-                  <span>{platformName}</span>
+                  <span className={tone.text}>{platformName}</span>
                   {quote.lowest && (
-                    <span className="rounded bg-gray-900 px-1.5 py-0.5 text-xs text-white">
+                    <span className={`rounded-full px-2 py-0.5 text-xs text-white ${tone.solid}`}>
                       최저
                     </span>
                   )}
@@ -170,13 +218,26 @@ export default function PriceCompare({ restaurant }: PriceCompareProps) {
 
                 {quote.status === "notSold" ? (
                   <p className="text-gray-500">판매 안 함</p>
+                ) : quote.status === "noFee" ? (
+                  <dl className="space-y-1 text-sm text-[#222]">
+                    <div className="flex justify-between">
+                      <dt>메뉴 가격</dt>
+                      <dd>{formatPrice(quote.menuPrice ?? 0)}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>배달비</dt>
+                      <dd>확인 전</dd>
+                    </div>
+                    <CouponLines quote={quote} />
+                    <p className="text-gray-500">배달비를 확인하지 못해 최종 금액은 계산하지 않습니다.</p>
+                  </dl>
                 ) : quote.status === "belowMin" ? (
                   <p className="text-gray-600">
                     주문 불가. 메뉴 {formatPrice(quote.menuPrice ?? 0)}이 최소 주문{" "}
                     {formatPrice(quote.minOrder ?? 0)}보다 낮습니다.
                   </p>
                 ) : (
-                  <dl className="space-y-1 text-sm">
+                  <dl className="space-y-1 text-sm text-[#222]">
                     <div className="flex justify-between">
                       <dt>메뉴 가격</dt>
                       <dd>{formatPrice(quote.menuPrice ?? 0)}</dd>
@@ -189,36 +250,26 @@ export default function PriceCompare({ restaurant }: PriceCompareProps) {
                       <dt>{quote.subscriptionName ?? "구독"}</dt>
                       <dd>
                         {quote.subscriptionApplied
-                          ? `-${formatPrice(quote.subscriptionDiscount)}`
+                          ? quote.subscriptionDiscount > 0
+                            ? `-${formatPrice(quote.subscriptionDiscount)}`
+                            : "이미 0원"
                           : enabled.includes(quote.platformId)
                             ? "조건 미달"
                             : "꺼짐"}
                       </dd>
                     </div>
-                    <div className="flex justify-between gap-3">
-                      <dt>{quote.couponTitle ?? "쿠폰"}</dt>
-                      <dd className="text-right">
-                        {quote.couponTitle
-                          ? `-${formatPrice(quote.couponDiscount)}`
-                          : "없음"}
-                        {quote.couponMinOrder ? (
-                          <span className="mt-0.5 block text-xs text-gray-500">
-                            {formatPrice(quote.couponMinOrder)} 이상
-                          </span>
-                        ) : null}
-                      </dd>
-                    </div>
+                    <CouponLines quote={quote} />
                     {quote.skippedCoupons.length > 0 && (
                       <div>
                         <dt className="text-gray-500">조건 미달 쿠폰</dt>
                         {quote.skippedCoupons.map((coupon) => (
                           <dd key={coupon.title} className="text-gray-500">
-                            {coupon.title} · {formatPrice(coupon.minOrder)} 이상
+                            {coupon.title} · {coupon.reason}
                           </dd>
                         ))}
                       </div>
                     )}
-                    <div className="flex justify-between border-t border-gray-200 pt-1 text-base font-bold">
+                    <div className={`flex justify-between border-t border-black/5 pt-2 text-base font-bold ${tone.text}`}>
                       <dt>최종</dt>
                       <dd>{formatPrice(quote.finalPrice ?? 0)}</dd>
                     </div>

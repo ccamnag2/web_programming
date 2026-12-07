@@ -1,4 +1,5 @@
 import type { PlatformId } from "@/lib/platforms";
+import { getCollectedCoupons, type CollectedCoupon } from "@/lib/snapshot";
 
 export type Coupon = {
   id: number;
@@ -13,8 +14,12 @@ export type Coupon = {
   deliveryOnly?: boolean;
   // 메뉴 가격이 이 금액보다 낮으면 쓰지 않는다.
   minOrder?: number;
-  // false면 그 앱 구독이 적용된 주문에는 쓰지 않는다. 없으면 구독과 함께 쓸 수 있다.
+  // false면 그 앱 구독이 켜진 주문에는 쓰지 않는다. 없으면 구독과 함께 쓸 수 있다.
   stackableWithSubscription?: boolean;
+  // true면 그 앱 구독을 켰을 때만 쓴다.
+  requiresSubscription?: boolean;
+  // true면 같은 주문의 다른 쿠폰 하나와 함께 쓴다. 없으면 쿠폰은 하나만 고른다.
+  stacksWithCoupons?: boolean;
 };
 
 export const TOP_COUPON_COUNT = 5;
@@ -61,13 +66,13 @@ export function getBestCoupon(
     );
 }
 
-// 아직 데이터베이스가 없어서 항상 빈 목록을 돌려준다.
-// 나중에 이 함수 안만 SQLite 조회로 바꾼다. 화면은 이 반환값만 읽는다.
-export function getTopCoupons(platformId: PlatformId): Coupon[] {
-  const coupons: Coupon[] = [];
-
-  return coupons
-    .filter((coupon) => coupon.platformId === platformId)
-    .sort(compareByDiscount)
+// 그 배달사 안에서 기준 주문 금액 대비 할인율이 큰 쿠폰이 1위다.
+// 빈 자리는 null. 화면은 배달사마다 이 다섯 칸만 읽는다.
+export function getRankedCoupons(platformId: PlatformId): Array<CollectedCoupon | null> {
+  const ranked = getCollectedCoupons()
+    .filter((entry) => entry.coupon.platformId === platformId)
+    .sort((a, b) => compareByDiscount(a.coupon, b.coupon))
     .slice(0, TOP_COUPON_COUNT);
+
+  return Array.from({ length: TOP_COUPON_COUNT }, (_, index) => ranked[index] ?? null);
 }

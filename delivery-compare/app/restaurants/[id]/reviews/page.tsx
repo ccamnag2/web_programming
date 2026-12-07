@@ -2,13 +2,10 @@ import { notFound } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import ReviewSortMenu from "@/components/ReviewSortMenu";
 import { formatDate } from "@/lib/format";
-import { getPlatformName } from "@/lib/platforms";
-import { getAverageRating, getMenu, getRestaurant } from "@/lib/restaurants";
-import {
-  getReviews,
-  parseReviewSort,
-  reviewSortOptions,
-} from "@/lib/reviews";
+import { getPlatformName, platformTone } from "@/lib/platforms";
+import { getAverageRating, getMenu } from "@/lib/restaurants";
+import { parseReviewSort, reviewSortOptions } from "@/lib/reviews";
+import { getRestaurant, getReviews } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +63,7 @@ export default async function ReviewsPage({
         ) : (
           <>
             <h1 className="text-2xl font-bold">{restaurant.name} 종합 리뷰</h1>
-            <p className="font-bold">
+            <p className={rating === null ? "font-bold text-gray-500" : "font-bold text-[#ff7a00]"}>
               {rating === null ? "평점 없음" : `★ ${rating.toFixed(1)}`}
             </p>
             <p className="text-sm text-gray-600">
@@ -91,26 +88,52 @@ export default async function ReviewsPage({
           <p className="text-gray-500">리뷰가 없습니다</p>
         ) : (
           <ul className="space-y-2">
-            {reviews.map((review) => (
-              <li
-                key={review.id}
-                className="space-y-1 rounded-lg border border-gray-300 p-3"
-              >
-                <p className="flex items-center gap-2 text-sm">
-                  <span className="font-bold">★ {review.rating}</span>
-                  <span className="text-gray-600">
-                    {getPlatformName(review.platformId)}
-                  </span>
-                  <time
-                    dateTime={review.createdAt}
-                    className="ml-auto text-gray-500"
-                  >
-                    {formatDate(review.createdAt)}
-                  </time>
-                </p>
-                <p>{review.content}</p>
-              </li>
-            ))}
+            {reviews.map((review) => {
+              const orderedMenus = review.orderedMenus.flatMap((item) => {
+                const menu = getMenu(restaurant, item.menuId);
+                return menu
+                  ? [{ menuId: item.menuId, name: menu.name, quantity: item.quantity }]
+                  : [];
+              });
+
+              return (
+                <li
+                  key={review.id}
+                  className="space-y-2 rounded-2xl border border-[#b5b5b5] bg-white p-4"
+                >
+                  <p className="flex items-center gap-2 text-sm">
+                    <span className="font-bold text-[#ff7a00]">★ {review.rating}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-bold text-white ${platformTone[review.platformId].solid}`}
+                    >
+                      {getPlatformName(review.platformId)}
+                    </span>
+                    <time
+                      dateTime={review.createdAt}
+                      className="ml-auto text-gray-500"
+                    >
+                      {formatDate(review.createdAt)}
+                    </time>
+                  </p>
+                  {orderedMenus.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {orderedMenus.map((item) => (
+                        <li
+                          key={item.menuId}
+                          className="inline-flex items-center rounded-full border border-[#b5b5b5] bg-white text-sm"
+                        >
+                          <span className="px-3 py-1">{item.name}</span>
+                          <span className="border-l border-[#f0f0f0] px-2.5 py-1 font-bold">
+                            {item.quantity}개
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p>{review.content}</p>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

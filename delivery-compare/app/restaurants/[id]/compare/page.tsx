@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import PriceCompare from "@/components/PriceCompare";
-import { getRestaurant } from "@/lib/restaurants";
+import { getRestaurant, getSubscriptions } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ export default async function ComparePage({ params }: ComparePageProps) {
         </p>
       </header>
 
-      <PriceCompare restaurant={restaurant} />
+      <PriceCompare restaurant={restaurant} subscriptions={getSubscriptions()} />
     </main>
   );
 }

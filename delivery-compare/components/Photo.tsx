@@ -8,7 +8,7 @@ type PhotoProps = {
 export default function Photo({ url, alt }: PhotoProps) {
   if (!url) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-gray-200 text-gray-500">
+      <div className="flex h-full w-full items-center justify-center bg-[#f3f3f3] text-sm text-gray-400">
         사진 없음
       </div>
     );

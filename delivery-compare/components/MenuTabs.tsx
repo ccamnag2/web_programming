@@ -85,7 +85,7 @@ export default function MenuTabs({ tabs }: MenuTabsProps) {
     <nav
       ref={navRef}
       aria-label="메뉴 탭"
-      className="sticky top-0 border-b border-gray-300 bg-white py-2"
+      className="sticky top-0 z-10 -mx-4 border-b border-[#f2f2f2] bg-white px-4 py-2"
     >
       <ul className="flex gap-2 overflow-x-auto">
         {tabs.map((tab) => (
@@ -93,7 +93,7 @@ export default function MenuTabs({ tabs }: MenuTabsProps) {
             <a
               href={`#tab-${tab.id}`}
               onClick={(event) => handleClick(event, tab.id)}
-              className="block rounded-full border border-gray-400 px-4 py-2"
+              className="block rounded-full border border-[#b5b5b5] bg-white px-4 py-2 text-sm"
             >
               {tab.name}
             </a>

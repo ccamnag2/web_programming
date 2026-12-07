@@ -1,7 +1,12 @@
 @import "tailwindcss";
 
 body {
-  background: #ffffff;
-  color: #171717;
+  background: #ececec;
+  color: #222222;
   font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #222222;
 }
